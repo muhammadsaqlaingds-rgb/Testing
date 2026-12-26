@@ -11,6 +11,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
 }
 
 $repo = new AttendanceRepository();
+$breaksRepo = new BreaksRepository();
 $action = $_GET['action'] ?? $in['action'] ?? '';
 
 try {
@@ -18,6 +19,12 @@ try {
         case 'list':
             $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['date'] ?? '') ? $_GET['date'] : date('Y-m-d');
             $data = $repo->dailyShifts($date, trim($_GET['q'] ?? ''));
+            break;
+        case 'meta':
+            $data = $repo->employeesAndShifts();
+            break;
+        case 'addAttendance':
+            $data = $repo->createAttendance($in);
             break;
         case 'punches':
             $data = $repo->punches((string)$_GET['empCode'], (string)$_GET['date']);
@@ -36,6 +43,24 @@ try {
             $data = true; break;
         case 'deletePunch':
             $repo->deletePunch($in['id']);
+            $data = true; break;
+        case 'breaks':
+            $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['date'] ?? '') ? $_GET['date'] : date('Y-m-d');
+            $allDays = ($_GET['all'] ?? '0') === '1';
+            $data = $breaksRepo->userBreaks((string)$_GET['empCode'], $date, $allDays);
+            break;
+        case 'saveBreak':
+            $breaksRepo->updateBreak(
+                (string)$in['id'],
+                (string)$in['breakTypeId'],
+                $in['startTime'] ?? null,
+                $in['endTime'] ?? null,
+                (string)($in['comment'] ?? ''),
+                (string)($in['status'] ?? 'Closed')
+            );
+            $data = true; break;
+        case 'deleteBreak':
+            $breaksRepo->deleteBreak((string)$in['id']);
             $data = true; break;
         default:
             http_response_code(400);

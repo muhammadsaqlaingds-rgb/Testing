@@ -14,7 +14,7 @@
   const shiftDate = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return x.toLocaleDateString('en-CA'); };
   const niceDate = d => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
 
-  let rows = [], current = null, status = 'Present', timer;
+  let rows = [], current = null, status = 'Present', addStatus = 'Present', meta = null, timer;
 
   async function api(action, body = {}, method = 'POST') {
     const opt = { method, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.CSRF } };
@@ -84,6 +84,7 @@
     const av = $('mAvatar'); av.textContent = initials(r); av.style.setProperty('--av', hue(r.empCode));
     $('mName').textContent = r.name || 'Employee';
     $('mMeta').textContent = `${r.empCode} · Shift ${r.shift || '-'} · ${r.date}`;
+    $('checkBreaks').href = `breaks.php?empCode=${encodeURIComponent(r.empCode)}&date=${encodeURIComponent(r.date)}`;
     $('newPunch').value = `${r.date}T09:00:00`;
     fillShift(r); setTab('shift'); $('modal').showModal(); loadPunches();
   }
@@ -141,6 +142,92 @@
     else if (confirm('Delete this punch?')) { await api('deletePunch', { id }); toast('Punch deleted'); }
     else return;
     await loadPunches();
+  });
+
+  /* ---------- add attendance & punches ---------- */
+  function setAddStatus(v) {
+    addStatus = v;
+    document.querySelectorAll('#aStatus button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  }
+  function applyShiftTimes() {
+    if (!meta) return;
+    const d = $('aDate').value || $('date').value;
+    const sh = meta.shifts.find(s => s.code === $('aShift').value);
+    if (!sh || !d) return;
+    if (sh.startTime) $('aIn').value = `${d}T${sh.startTime}:00`;
+    if (sh.endTime) {
+      const endD = (sh.crossesMidnight || sh.endTime <= sh.startTime) ? shiftDate(d, 1) : d;
+      const endStr = `${endD}T${sh.endTime}:00`;
+      $('aOut').value = new Date(endStr) <= new Date() ? endStr : '';
+    } else {
+      $('aOut').value = '';
+    }
+  }
+  const openAddModal = guard(async () => {
+    if (!meta) {
+      meta = await api('meta', {}, 'GET');
+      $('aEmp').innerHTML = '<option value="">— Select employee (or enter manually) —</option>' +
+        meta.employees.map(e => `<option value="${esc(e.empCode)}">${esc(e.name || e.empCode)} (${esc(e.empCode)} · ${esc(e.shift || '-')})</option>`).join('');
+      $('aShift').innerHTML = '<option value="">— Select shift —</option>' +
+        meta.shifts.map(s => `<option value="${esc(s.code)}">${esc(s.code)} · ${esc(s.name)} (${esc(s.startTime)}–${esc(s.endTime)})</option>`).join('');
+    }
+    $('aEmp').value = '';
+    $('aCode').value = '';
+    $('aName').value = '';
+    $('aDate').value = $('date').value;
+    $('aShift').value = '';
+    $('aIn').value = '';
+    $('aOut').value = '';
+    $('aExtraList').innerHTML = '';
+    $('aSyncPunches').checked = true;
+    $('aExtraWrap').style.display = '';
+    setAddStatus('Present');
+    $('addModal').showModal();
+  });
+
+  $('openAdd').onclick = openAddModal;
+  $('addClose').onclick = $('addCancel').onclick = () => $('addModal').close();
+  $('addModal').addEventListener('click', e => { if (e.target === $('addModal')) $('addModal').close(); });
+  $('aEmp').onchange = () => {
+    const emp = meta?.employees.find(e => e.empCode === $('aEmp').value);
+    if (!emp) return;
+    $('aCode').value = emp.empCode;
+    $('aName').value = emp.name;
+    $('aShift').value = emp.shift;
+    applyShiftTimes();
+  };
+  $('aShift').onchange = applyShiftTimes;
+  $('aDate').onchange = applyShiftTimes;
+  $('aStatus').onclick = e => { const b = e.target.closest('button[data-v]'); if (b) setAddStatus(b.dataset.v); };
+  $('aSyncPunches').onchange = () => { $('aExtraWrap').style.display = $('aSyncPunches').checked ? '' : 'none'; };
+  $('aAddPunch').onclick = () => {
+    const d = $('aDate').value || $('date').value;
+    const div = document.createElement('div');
+    div.className = 'pr';
+    div.innerHTML = `<input type="datetime-local" step="1" value="${esc(d)}T12:00:00"><button type="button" class="sq del" aria-label="Remove">🗑</button><span class="src">✍️ Extra punch</span>`;
+    div.querySelector('button').onclick = () => div.remove();
+    $('aExtraList').appendChild(div);
+  };
+  $('saveAdd').onclick = guard(async () => {
+    const b = $('saveAdd'); busy(b, true);
+    try {
+      const extraPunches = [...$('aExtraList').querySelectorAll('input')].map(i => i.value).filter(Boolean);
+      const res = await api('addAttendance', {
+        empCode: $('aCode').value.trim(),
+        name: $('aName').value.trim(),
+        date: $('aDate').value,
+        shift: $('aShift').value,
+        checkIn: $('aIn').value,
+        checkOut: $('aOut').value,
+        status: addStatus,
+        addPunches: $('aSyncPunches').checked,
+        extraPunches,
+      });
+      toast(`Saved shift & ${res.punchesAdded} punch(es) ✓`);
+      $('addModal').close();
+      if ($('date').value !== $('aDate').value) $('date').value = $('aDate').value;
+      await loadList();
+    } finally { busy(b, false); }
   });
 
   loadList();

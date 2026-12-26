@@ -441,6 +441,31 @@ main {
   color: var(--warn)
 }
 
+.badge.Official {
+  background: var(--sky-bg);
+  color: var(--sky)
+}
+
+.badge.General {
+  background: var(--brand-soft);
+  color: var(--brand)
+}
+
+.badge.Namaz {
+  background: var(--ok-bg);
+  color: var(--ok)
+}
+
+.badge.Closed {
+  background: var(--ok-bg);
+  color: var(--ok)
+}
+
+.badge.Open {
+  background: var(--warn-bg);
+  color: var(--warn)
+}
+
 .times {
   grid-column: 1/-1;
   display: grid;
@@ -695,8 +720,10 @@ dialog::backdrop {
   gap: 8px
 }
 
-.field input {
-  background: var(--surface-2);
+.field input,
+.field select {
+  background-color: var(--surface-2);
+  color: var(--ink);
   border: 1.5px solid transparent;
   border-radius: 10px;
   padding: 9px 10px;
@@ -708,7 +735,23 @@ dialog::backdrop {
   font-size: 13px;
 }
 
+.field select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 28px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.field select option {
+  background-color: var(--surface);
+  color: var(--ink);
+}
+
 .field input:focus,
+.field select:focus,
 .add-punch input:focus,
 .pr input:focus {
   border-color: var(--brand);
@@ -792,6 +835,17 @@ dialog::backdrop {
   background: var(--surface-2);
   color: var(--ink);
   border: 1px solid var(--line-2)
+}
+
+.btn.danger {
+  background: var(--bad-bg);
+  color: var(--bad);
+  border: 1px solid transparent
+}
+
+.chip-btn.active {
+  background: var(--ink);
+  color: #fff
 }
 
 .btn.sm {

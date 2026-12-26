@@ -8,6 +8,7 @@ if (!extension_loaded('mongodb')) {
 require __DIR__ . '/../src/Database.php';
 require __DIR__ . '/../src/Time.php';
 require __DIR__ . '/../src/AttendanceRepository.php';
+require __DIR__ . '/../src/BreaksRepository.php';
 
 $config = require __DIR__ . '/../config/config.php';
 date_default_timezone_set($config['timezone']);
